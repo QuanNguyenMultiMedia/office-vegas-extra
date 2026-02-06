@@ -67,19 +67,7 @@ export const useUserStore = defineStore('user', () => {
     currentUser.value = user
   }
 
-  const switchRole = (role: 'employee' | 'manager') => {
-    if (role === 'manager') {
-      const manager = users.value.find(u => u.role === 'manager')
-      if (manager) {
-        currentUser.value = manager
-      }
-    } else {
-      const employee = users.value.find(u => u.role === 'employee')
-      if (employee) {
-        currentUser.value = employee
-      }
-    }
-  }
+
 
   const addCoins = async (userId: string, amount: number) => {
     const user = users.value.find(u => u.id === userId)
@@ -170,7 +158,6 @@ export const useUserStore = defineStore('user', () => {
     isManager,
     // Actions
     setCurrentUser,
-    switchRole,
     loginWithGoogle,
     setRole,
     addCoins,

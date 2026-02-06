@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Button } from '@/components/ui'
+import { Button, Modal } from '@/components/ui'
 import { useUserStore } from '@/stores'
 import * as authService from '@/lib/services/auth.service'
 
@@ -11,6 +11,7 @@ const userStore = useUserStore()
 const email = ref('')
 const password = ref('')
 const error = ref('')
+const showErrorModal = ref(false)
 const loading = ref(false)
 
 const handleLogin = async () => {
@@ -35,6 +36,25 @@ const handleLogin = async () => {
       router.push('/manager')
     } else {
       router.push('/employee')
+    }
+    } catch (e: any) {
+    console.error('Login error:', e)
+    
+    // Check for specific Firebase auth error codes
+    const invalidCredentialCodes = [
+      'auth/user-not-found', 
+      'auth/wrong-password', 
+      'auth/invalid-credential', 
+      'auth/invalid-email'
+    ]
+
+    if (invalidCredentialCodes.includes(e.code) || e.message === 'User profile not found') {
+      error.value = 'Incorrect email or password'
+      showErrorModal.value = true
+    } else if (e.code === 'auth/too-many-requests') {
+       error.value = 'Too many failed attempts. Please try again later.'
+    } else {
+      error.value = 'Login failed. Please try again.'
     }
   } finally {
     loading.value = false
@@ -83,8 +103,8 @@ const handleGoogleLogin = async () => {
           />
         </div>
 
-        <!-- Error -->
-        <div v-if="error" class="bg-red-50 text-red-600 px-4 py-3 rounded-lg text-sm">
+        <!-- Error (Non-modal errors like too many requests) -->
+        <div v-if="error && !showErrorModal" class="bg-red-50 text-red-600 px-4 py-3 rounded-lg text-sm">
           {{ error }}
         </div>
 
@@ -141,5 +161,27 @@ const handleGoogleLogin = async () => {
         </router-link>
       </div>
     </div>
+
+    <!-- Error Modal -->
+    <Modal 
+      :isOpen="showErrorModal" 
+      title="Access Denied" 
+      @close="showErrorModal = false"
+    >
+      <div class="text-center">
+        <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Wrong Credentials</h3>
+        <p class="text-slate-500 mb-6">
+          The email or password you entered is incorrect. Please check your details and try again.
+        </p>
+        <Button variant="primary" size="lg" class="w-full" @click="showErrorModal = false">
+          Try Again
+        </Button>
+      </div>
+    </Modal>
   </div>
 </template>

@@ -16,11 +16,6 @@ onMounted(async () => {
 })
 
 const currentUser = computed(() => userStore.currentUser)
-
-const handleSwitchRole = (role: 'employee' | 'manager') => {
-  userStore.switchRole(role)
-  router.push(`/${role}`)
-}
 </script>
 
 <template>
@@ -28,7 +23,6 @@ const handleSwitchRole = (role: 'employee' | 'manager') => {
   <AppLayout
     v-if="currentUser && route.meta.requiresAuth !== false"
     :user="currentUser"
-    @switch-role="handleSwitchRole"
   >
     <RouterView />
   </AppLayout>

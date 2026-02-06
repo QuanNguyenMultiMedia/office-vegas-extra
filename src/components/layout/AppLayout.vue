@@ -11,24 +11,17 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{
-  'switch-role': [role: 'employee' | 'manager']
-}>()
 
 const router = useRouter()
 const route = useRoute()
 
 const showTabBar = computed(() => route.path !== '/')
 
-const handleSwitchRole = (role: 'employee' | 'manager') => {
-  emit('switch-role', role)
-  router.push(`/${role}`)
-}
 </script>
 
 <template>
   <div class="min-h-screen bg-base text-base">
-    <AppHeader :user="user" @switch-role="handleSwitchRole" />
+    <AppHeader :user="user" />
 
     <!-- Tab Bar (not shown on home page) -->
     <div v-if="showTabBar" class="pt-16">

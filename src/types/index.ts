@@ -1,6 +1,7 @@
 export interface User {
   id: string
   name: string
+  email?: string
   nickname: string
   role: 'employee' | 'manager'
   coins: number
