@@ -34,10 +34,11 @@ export const useRewardStore = defineStore('reward', () => {
   const rewardsByCategory = computed(() => {
     const grouped: Record<string, Reward[]> = {}
     activeRewards.value.forEach(reward => {
-      if (!grouped[reward.category]) {
-        grouped[reward.category] = []
+      const category = reward.category as string;
+      if (!grouped[category]) {
+        grouped[category] = []
       }
-      grouped[reward.category].push(reward)
+      grouped[category].push(reward)
     })
     return grouped
   })

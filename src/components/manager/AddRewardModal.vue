@@ -158,11 +158,12 @@ const handleClose = () => {
         </label>
         <Input
           v-if="form.hasStock"
-          v-model.number="form.stock"
+          :model-value="form.stock || ''"
           type="number"
           min="1"
           placeholder="Số lượng"
           class="mt-2"
+          @update:model-value="form.stock = $event === '' ? null : Number($event)"
         />
       </div>
 

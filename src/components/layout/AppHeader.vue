@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { CoinDisplay } from '@/components/ui'
-import { useThemeStore, themes } from '@/stores'
 import type { User } from '@/types'
+import { useRouter } from 'vue-router'
+import { useUserStore, useThemeStore, themes } from '@/stores'
 
 interface Props {
   user: User
@@ -13,6 +14,13 @@ defineProps<Props>()
 const emit = defineEmits<{
   'switch-role': [role: 'employee' | 'manager']
 }>()
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const handleLogout = async () => {
+  await userStore.logout()
+}
 
 const themeStore = useThemeStore()
 const showThemeDropdown = ref(false)
@@ -114,6 +122,17 @@ onUnmounted(() => {
               Manager
             </button>
           </div>
+
+          <!-- Logout -->
+          <button 
+            @click="handleLogout"
+            class="p-2 rounded-lg hover:bg-red-50 text-muted hover:text-red-500 transition-colors"
+            title="Đăng xuất"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>

@@ -49,10 +49,10 @@ const formatDate = (date: Date) => {
         <span
           :class="[
             'text-xs px-2 py-1 rounded-full',
-            statusConfig[redemption.status].color,
+            statusConfig[redemption.status]?.color || 'bg-gray-100',
           ]"
         >
-          {{ statusConfig[redemption.status].label }}
+          {{ statusConfig[redemption.status]?.label || 'Unknown' }}
         </span>
       </Card>
     </div>

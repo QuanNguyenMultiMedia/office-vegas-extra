@@ -2,95 +2,31 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Game, Task, Transaction } from '@/types'
 import { useUserStore } from './user'
+import { firebaseService } from '@/lib/firebase-service'
+import { useToast } from '@/composables/useToast'
+import { playSound } from '@/lib/sound-service'
 
 export const useGameStore = defineStore('game', () => {
   const userStore = useUserStore()
-
-  // Helper to generate IDs
-  const generateId = () => Math.random().toString(36).substring(2, 9)
+  const { addToast } = useToast()
 
   // State
-  const currentGame = ref<Game | null>({
-    id: '1',
-    name: 'Sprint Tháng 2',
-    targetCoins: 500,
-    currentCoins: 0,
-    reward: 'Trà sữa cả team 🧋',
-    sponsorType: 'self',
-    sponsor: 'Hiếu thứ 3',
-    startDate: new Date(),
-    endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // +7 days
-    bonusTop1: 50,
-    bonusTop2: 25,
-    bonusTop3: 10,
-    status: 'active',
-  })
+  const currentGame = ref<Game | null>(null)
+  const tasks = ref<Task[]>([])
+  const transactions = ref<Transaction[]>([])
 
-  const tasks = ref<Task[]>([
-    {
-      id: '1',
-      userId: '1',
-      userName: 'Tiểu Nhân',
-      title: 'Setup CI/CD',
-      outcome: 'Đã setup GitHub Actions cho auto deploy',
-      status: 'pending',
-      reward: 0,
-      createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
-      reviewedAt: null,
-    },
-    {
-      id: '2',
-      userId: '2',
-      userName: 'Thầy Tín',
-      title: 'Design homepage',
-      outcome: 'Hoàn thành mockup Figma cho trang chủ',
-      status: 'pending',
-      reward: 0,
-      createdAt: new Date(Date.now() - 1 * 60 * 60 * 1000), // 1 hour ago
-      reviewedAt: null,
-    },
-    {
-      id: '3',
-      userId: '3',
-      userName: 'Vietlish Expert',
-      title: 'Fix bug login',
-      outcome: 'Sửa lỗi không đăng nhập được trên Safari',
-      status: 'approved',
-      reward: 25,
-      createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
-      reviewedAt: new Date(Date.now() - 20 * 60 * 60 * 1000),
-    },
-    {
-      id: '4',
-      userId: '4',
-      userName: 'Tung Tung Tung Sahur',
-      title: 'Viết docs API',
-      outcome: 'Hoàn thành documentation cho 15 endpoints',
-      status: 'approved',
-      reward: 40,
-      createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000), // 2 days ago
-      reviewedAt: new Date(Date.now() - 44 * 60 * 60 * 1000),
-    },
-  ])
-
-  const transactions = ref<Transaction[]>([
-    {
-      id: '1',
-      userId: '3',
-      amount: 25,
-      type: 'task_reward',
-      description: 'Task approved: Fix bug login',
-      timestamp: new Date(Date.now() - 20 * 60 * 60 * 1000),
-    },
-    {
-      id: '2',
-      userId: '4',
-      amount: 40,
-      type: 'task_reward',
-      description: 'Task approved: Viết docs API',
-      timestamp: new Date(Date.now() - 44 * 60 * 60 * 1000),
-    },
-  ])
+  // Init listeners
+  const init = () => {
+    firebaseService.subscribeToCurrentGame((game) => {
+      currentGame.value = game
+    })
+    firebaseService.subscribeToTasks((newTasks) => {
+      tasks.value = newTasks
+    })
+    firebaseService.subscribeToTransactions((newTransactions) => {
+      transactions.value = newTransactions
+    })
+  }
 
   // Getters
   const pendingTasks = computed(() =>
@@ -140,107 +76,81 @@ export const useGameStore = defineStore('game', () => {
   })
 
   // Actions
-  const submitTask = (taskData: Omit<Task, 'id' | 'createdAt' | 'status' | 'reward' | 'reviewedAt'>) => {
-    const newTask: Task = {
+  const submitTask = async (taskData: Omit<Task, 'id' | 'createdAt' | 'status' | 'reward' | 'reviewedAt'>) => {
+    const newTask: Omit<Task, 'id'> = {
       ...taskData,
-      id: generateId(),
       status: 'pending',
       reward: 0,
       createdAt: new Date(),
       reviewedAt: null,
     }
-    tasks.value.unshift(newTask)
-    return newTask
+    await firebaseService.addTask(newTask)
+    playSound('click')
+    addToast('Task submitted! Waiting for approval.', 'success')
   }
 
-  const approveTask = (taskId: string, reward: number) => {
+  const approveTask = async (taskId: string, reward: number) => {
     const task = tasks.value.find(t => t.id === taskId)
     if (!task) return
 
-    task.status = 'approved'
-    task.reward = reward
-    task.reviewedAt = new Date()
+    const reviewedAt = new Date()
+    await firebaseService.updateTaskStatus(taskId, 'approved', reward, reviewedAt)
 
     // Add coins to user
-    userStore.addCoins(task.userId, reward)
+    await userStore.addCoins(task.userId, reward)
 
     // Add transaction
-    const transaction: Transaction = {
-      id: generateId(),
+    await firebaseService.addTransaction({
       userId: task.userId,
       amount: reward,
       type: 'task_reward',
       description: `Task approved: ${task.title}`,
       timestamp: new Date(),
-    }
-    transactions.value.unshift(transaction)
-
-    // Update game coins
-    updateGameCoins()
-  }
-
-  const rejectTask = (taskId: string) => {
-    const task = tasks.value.find(t => t.id === taskId)
-    if (!task) return
-
-    task.status = 'rejected'
-    task.reviewedAt = new Date()
-  }
-
-  const createGame = (gameData: Omit<Game, 'id' | 'currentCoins' | 'status'>) => {
-    currentGame.value = {
-      ...gameData,
-      id: generateId(),
-      currentCoins: 0,
-      status: 'active',
-    }
-    updateGameCoins()
-  }
-
-  const updateGame = (updates: Partial<Omit<Game, 'id' | 'currentCoins' | 'status'>>) => {
-    if (!currentGame.value) return
-    Object.assign(currentGame.value, updates)
-  }
-
-  const endGame = () => {
-    if (!currentGame.value) return
-
-    // Distribute bonus to top 3
-    const top3 = userStore.leaderboard.slice(0, 3)
-    const bonuses: number[] = [
-      currentGame.value.bonusTop1,
-      currentGame.value.bonusTop2,
-      currentGame.value.bonusTop3,
-    ]
-
-    top3.forEach((user, index) => {
-      const bonus = bonuses[index] ?? 0
-      if (bonus > 0) {
-        userStore.addCoins(user.id, bonus)
-
-        // Add transaction
-        const transaction: Transaction = {
-          id: generateId(),
-          userId: user.id,
-          amount: bonus,
-          type: 'task_reward',
-          description: `🏆 Bonus Top ${index + 1}: ${currentGame.value?.name}`,
-          timestamp: new Date(),
-        }
-        transactions.value.unshift(transaction)
-      }
     })
 
-    // Set game as ended
-    currentGame.value.status = 'ended'
-    currentGame.value = null
+    // Update game coins
+    await updateGameCoins()
+
+    playSound('success')
+    addToast(`Task approved! +${reward} coins`, 'success')
   }
 
-  const updateGameCoins = () => {
-    if (!currentGame.value) return
+  const rejectTask = async (taskId: string) => {
+    const reviewedAt = new Date()
+    await firebaseService.updateTaskStatus(taskId, 'rejected', 0, reviewedAt)
+    playSound('error')
+    addToast('Task rejected', 'info')
+  }
+
+  const createGame = async (gameData: Omit<Game, 'id' | 'currentCoins' | 'status'>) => {
+    const newGame: Omit<Game, 'id'> = {
+      ...gameData,
+      currentCoins: 0,
+      status: 'active'
+    }
+    await firebaseService.addGame(newGame)
+    playSound('levelup')
+    addToast('New game created!', 'success')
+  }
+
+  const updateGame = async (updates: Partial<Omit<Game, 'id' | 'currentCoins' | 'status'>>) => {
+    if (!currentGame.value || !currentGame.value.id) return
+    await firebaseService.updateGame(currentGame.value.id, updates)
+    addToast('Game updated', 'success')
+  }
+
+  const endGame = async () => {
+    if (!currentGame.value || !currentGame.value.id) return
+    await firebaseService.endGame(currentGame.value.id)
+    playSound('click')
+    addToast('Game ended', 'info')
+  }
+
+  const updateGameCoins = async () => {
+    if (!currentGame.value || !currentGame.value.id) return
 
     const totalCoins = userStore.employees.reduce((sum, emp) => sum + emp.coins, 0)
-    currentGame.value.currentCoins = totalCoins
+    await firebaseService.updateGameCoins(currentGame.value.id, totalCoins)
   }
 
   // Initialize game coins
@@ -268,5 +178,6 @@ export const useGameStore = defineStore('game', () => {
     updateGame,
     endGame,
     updateGameCoins,
+    init,
   }
 })
