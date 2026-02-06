@@ -67,7 +67,24 @@ export const useUserStore = defineStore('user', () => {
     currentUser.value = user
   }
 
+  const changeAccountType = async (newRole: 'employee' | 'manager') => {
+    if (!currentUser.value) return
 
+    loading.value = true
+    try {
+      // Update in Firestore
+      await firebaseService.updateUserRole(currentUser.value.id, newRole, currentUser.value)
+
+      // Alert and Logout - user must log in again to see new UI
+      addToast(`Role updated to ${newRole}. Please log in again.`, 'success')
+      await logout()
+    } catch (e) {
+      console.error('Failed to change role', e)
+      addToast('Failed to update account type', 'error')
+    } finally {
+      loading.value = false
+    }
+  }
 
   const addCoins = async (userId: string, amount: number) => {
     const user = users.value.find(u => u.id === userId)
@@ -158,6 +175,7 @@ export const useUserStore = defineStore('user', () => {
     isManager,
     // Actions
     setCurrentUser,
+    changeAccountType,
     loginWithGoogle,
     setRole,
     addCoins,

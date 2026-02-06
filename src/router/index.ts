@@ -76,6 +76,13 @@ const router = createRouter({
       component: () => import('@/views/manager/ManagerRewards.vue'),
       meta: { requiresAuth: true, role: 'manager' }
     },
+    // Settings (accessible to both roles)
+    {
+      path: '/settings',
+      name: 'settings',
+      component: () => import('@/views/settings/AccountSettings.vue'),
+      meta: { requiresAuth: true }
+    },
   ],
 })
 
